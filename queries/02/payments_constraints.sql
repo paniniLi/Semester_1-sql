@@ -8,6 +8,7 @@ DO $tests$
 DECLARE
     actual_constraint TEXT;
     actual_column TEXT;
+    test_tariff_price_id BIGINT;
 BEGIN
     -- 1. Исходные данные для связанных таблиц
     INSERT INTO users (login, full_name, phone, email)
@@ -31,14 +32,27 @@ BEGIN
         '{"equipment": ["monitor"]}'::JSONB
     );
 
-    INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+    INSERT INTO tariff_plans (name)
+    VALUES ('__test_tariff_base');
+
+    INSERT INTO tariff_prices (tariff_plan_id, price, price_unit, valid_from, assigned_by)
+    VALUES (
+        (SELECT tariff_plan_id FROM tariff_plans WHERE name = '__test_tariff_base'),
+        100.00,
+        'hour',
+        TIMESTAMPTZ '2035-05-01 00:00+03',
+        (SELECT user_id FROM users WHERE login = '__test_user_base')
+    )
+    RETURNING tariff_price_id INTO test_tariff_price_id;
+
+    INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
     VALUES (
         (SELECT user_id FROM users WHERE login = '__test_user_base'),
         (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
         TIMESTAMPTZ '2035-05-01 10:00+03',
         TIMESTAMPTZ '2035-05-01 11:00+03',
         'confirmed',
-        100.00,
+        test_tariff_price_id,
         NULL,
         NULL
     );

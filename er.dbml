@@ -66,7 +66,7 @@ Table bookings [note: 'Бронирования.'] {
   starts_at timestamptz [not null, note: 'Начало действия бронирования']
   ends_at timestamptz [not null, note: 'Окончание действия бронирования']
   status text [not null, note: 'Действителен, в ожидании оплаты, отменен']
-  total_price numeric(12,2) [not null, note: 'Итоговая стоимость бронирования']
+  tariff_price_id bigint [not null, note: 'ID записи истории цены тарифного плана, использованной для расчёта стоимости бронирования.']
   arrived_at timestamptz [null, note: 'Дата и время прихода; NULL — приход не зарегистрирован']
   departed_at timestamptz [null, note: 'Дата и время ухода. По истечении бронирования заполняется временем его окончания, если приход зарегистрирован, а уход не зарегистрирован.']
 }
@@ -111,6 +111,7 @@ Ref price_author: tariff_prices.assigned_by ?> users.user_id
 Ref places_of_section: coworking_places.section_id ?> coworking_sections.section_id
 Ref user_bookings: bookings.user_id ?> users.user_id
 Ref place_bookings: bookings.place_id ?> coworking_places.place_id
+Ref booking_tariff_price: bookings.tariff_price_id ?> tariff_prices.tariff_price_id [delete: restrict]
 Ref place_assignment_tariff: place_tariff_assignments.tariff_plan_id ?> tariff_plans.tariff_plan_id
 Ref place_assignment_target: place_tariff_assignments.place_id ?> coworking_places.place_id
 Ref place_assignment_author: place_tariff_assignments.assigned_by ?> users.user_id

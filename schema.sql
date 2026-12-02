@@ -171,7 +171,7 @@ CREATE TABLE bookings (
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending_payment',
-    total_price NUMERIC(12, 2) NOT NULL,
+    tariff_price_id BIGINT NOT NULL,
     arrived_at TIMESTAMPTZ,
     departed_at TIMESTAMPTZ,
 
@@ -179,15 +179,14 @@ CREATE TABLE bookings (
         REFERENCES users (user_id) ON DELETE RESTRICT,
     CONSTRAINT bookings_place_fk FOREIGN KEY (place_id)
         REFERENCES coworking_places (place_id) ON DELETE RESTRICT,
+    CONSTRAINT bookings_tariff_price_fk FOREIGN KEY (tariff_price_id)
+        REFERENCES tariff_prices (tariff_price_id) ON DELETE RESTRICT,
 
     CONSTRAINT bookings_period_check CHECK (
         isfinite(starts_at) AND isfinite(ends_at) AND ends_at > starts_at
     ),
     CONSTRAINT bookings_status_check CHECK (
         status IN ('confirmed', 'pending_payment', 'cancelled')
-    ),
-    CONSTRAINT bookings_total_price_check CHECK (
-        total_price >= 0 AND total_price <> 'NaN'::NUMERIC
     ),
     CONSTRAINT bookings_attendance_check CHECK (
         (arrived_at IS NULL OR isfinite(arrived_at))
@@ -210,12 +209,13 @@ COMMENT ON COLUMN bookings.place_id IS 'Идентификатор заброн�
 COMMENT ON COLUMN bookings.starts_at IS 'Начало периода действия бронирования (включительно).';
 COMMENT ON COLUMN bookings.ends_at IS 'Окончание периода действия бронирования (не включительно).';
 COMMENT ON COLUMN bookings.status IS 'Статус бронирования: confirmed — действителен; pending_payment — в ожидании оплаты (по умолчанию); cancelled — отменён.';
-COMMENT ON COLUMN bookings.total_price IS 'Итоговая стоимость бронирования, зафиксированная при создании брони; не пересчитывается при изменении тарифов.';
+COMMENT ON COLUMN bookings.tariff_price_id IS 'Идентификатор записи истории цены тарифного плана, использованной для расчёта стоимости бронирования. Внешний ключ на tariff_prices.';
 COMMENT ON COLUMN bookings.arrived_at IS 'Фактические дата и время прихода; NULL — приход не зарегистрирован.';
 COMMENT ON COLUMN bookings.departed_at IS 'Фактические дата и время ухода; NULL — уход не зарегистрирован.';
 
 COMMENT ON CONSTRAINT bookings_user_fk ON bookings IS 'ON DELETE RESTRICT: запрещено удаление пользователя, пока существуют его бронирования, чтобы сохранить историю бронирований клиента.';
 COMMENT ON CONSTRAINT bookings_place_fk ON bookings IS 'ON DELETE RESTRICT: запрещено удаление места коворкинга, пока существуют его бронирования, чтобы сохранить сведения о забронированных местах.';
+COMMENT ON CONSTRAINT bookings_tariff_price_fk ON bookings IS 'ON DELETE RESTRICT: запрещено удаление записи истории цены тарифного плана, пока существуют ссылающиеся на неё бронирования.';
 COMMENT ON CONSTRAINT bookings_no_overlap ON bookings IS 'Для одного места запрещены пересечения [starts_at, ends_at) среди confirmed и pending_payment; отменённые брони исключены.';
 
 CREATE TABLE place_tariff_assignments (

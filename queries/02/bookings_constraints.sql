@@ -8,6 +8,7 @@ DO $tests$
 DECLARE
     actual_constraint TEXT;
     actual_column TEXT;
+    test_tariff_price_id BIGINT;
 BEGIN
     -- 1. Исходные данные для связанных таблиц
     INSERT INTO users (login, full_name, phone, email)
@@ -31,6 +32,19 @@ BEGIN
         '{"equipment": ["monitor"]}'::JSONB
     );
 
+    INSERT INTO tariff_plans (name)
+    VALUES ('__test_tariff_base');
+
+    INSERT INTO tariff_prices (tariff_plan_id, price, price_unit, valid_from, assigned_by)
+    VALUES (
+        (SELECT tariff_plan_id FROM tariff_plans WHERE name = '__test_tariff_base'),
+        100.00,
+        'hour',
+        TIMESTAMPTZ '2035-05-01 00:00+03',
+        (SELECT user_id FROM users WHERE login = '__test_user_base')
+    )
+    RETURNING tariff_price_id INTO test_tariff_price_id;
+
     -- 2. Общий позитивный тест: корректная вставка — ожидается успех.
     -- Проверяются ограничения:
     -- NOT NULL bookings.booking_id
@@ -39,23 +53,23 @@ BEGIN
     -- NOT NULL bookings.starts_at
     -- NOT NULL bookings.ends_at
     -- NOT NULL bookings.status
-    -- NOT NULL bookings.total_price
+    -- NOT NULL bookings.tariff_price_id
     -- PRIMARY KEY bookings_pkey
     -- FOREIGN KEY bookings_user_fk
     -- FOREIGN KEY bookings_place_fk
     -- CHECK bookings_period_check
     -- CHECK bookings_status_check
-    -- CHECK bookings_total_price_check
+    -- FOREIGN KEY bookings_tariff_price_fk
     -- CHECK bookings_attendance_check
     -- EXCLUDE bookings_no_overlap
-    INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+    INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
     VALUES (
         (SELECT user_id FROM users WHERE login = '__test_user_base'),
         (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
         TIMESTAMPTZ '2035-05-01 10:00+03',
         TIMESTAMPTZ '2035-05-01 11:00+03',
         'confirmed',
-        100.00,
+        test_tariff_price_id,
         NULL,
         NULL
     );
@@ -66,7 +80,7 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец booking_id.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at, booking_id)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at, booking_id)
         OVERRIDING SYSTEM VALUE
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
@@ -74,7 +88,7 @@ BEGIN
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL,
             NULL
@@ -94,14 +108,14 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец user_id.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             NULL,
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -120,14 +134,14 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец place_id.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             NULL,
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -146,14 +160,14 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец starts_at.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             NULL,
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -172,14 +186,14 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец ends_at.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             NULL,
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -198,14 +212,14 @@ BEGIN
     -- Негативный тест: NULL в обязательном столбце.
     -- Ожидается ошибка SQLSTATE 23502, столбец status.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             NULL,
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -220,11 +234,11 @@ BEGIN
         END IF;
     END;
 
-    -- 3.7. NOT NULL bookings.total_price
+    -- 3.7. NOT NULL bookings.tariff_price_id
     -- Негативный тест: NULL в обязательном столбце.
-    -- Ожидается ошибка SQLSTATE 23502, столбец total_price.
+    -- Ожидается ошибка SQLSTATE 23502, столбец tariff_price_id.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
@@ -235,14 +249,14 @@ BEGIN
             NULL,
             NULL
         );
-        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23502: total_price, но вставка прошла';
+        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23502: tariff_price_id, но вставка прошла';
     EXCEPTION WHEN OTHERS THEN
         IF SQLSTATE <> '23502' THEN
             RAISE;
         END IF;
         GET STACKED DIAGNOSTICS actual_constraint = CONSTRAINT_NAME, actual_column = COLUMN_NAME;
-        IF actual_column IS DISTINCT FROM 'total_price' THEN
-            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось total_price, получено %', actual_column;
+        IF actual_column IS DISTINCT FROM 'tariff_price_id' THEN
+            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось tariff_price_id, получено %', actual_column;
         END IF;
     END;
 
@@ -250,7 +264,7 @@ BEGIN
     -- Негативный тест: повтор существующего первичного ключа.
     -- Ожидается ошибка SQLSTATE 23505, ограничение bookings_pkey.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at, booking_id)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at, booking_id)
         OVERRIDING SYSTEM VALUE
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
@@ -258,7 +272,7 @@ BEGIN
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL,
             (SELECT booking_id FROM bookings WHERE place_id = (SELECT place_id FROM coworking_places WHERE name = '__test_place_base') AND starts_at = TIMESTAMPTZ '2035-05-01 10:00+03')
@@ -278,14 +292,14 @@ BEGIN
     -- Негативный тест: ссылка на отсутствующую строку users.
     -- Ожидается ошибка SQLSTATE 23503, ограничение bookings_user_fk.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT COALESCE(MAX(user_id), 0) + 1 FROM users),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -304,14 +318,14 @@ BEGIN
     -- Негативный тест: ссылка на отсутствующую строку coworking_places.
     -- Ожидается ошибка SQLSTATE 23503, ограничение bookings_place_fk.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT COALESCE(MAX(place_id), 0) + 1 FROM coworking_places),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -330,14 +344,14 @@ BEGIN
     -- Негативный тест: окончание равно началу.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_period_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 11:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -356,14 +370,14 @@ BEGIN
     -- Негативный тест: неизвестный статус.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_status_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'unknown',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -378,29 +392,29 @@ BEGIN
         END IF;
     END;
 
-    -- 3.13. CHECK bookings_total_price_check
-    -- Негативный тест: отрицательная стоимость.
-    -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_total_price_check.
+    -- 3.13. FOREIGN KEY bookings_tariff_price_fk
+    -- Негативный тест: ссылка на отсутствующую запись истории цены.
+    -- Ожидается ошибка SQLSTATE 23503, ограничение bookings_tariff_price_fk.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            -1.00,
+            (SELECT COALESCE(MAX(tariff_price_id), 0) + 1 FROM tariff_prices),
             NULL,
             NULL
         );
-        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23514: bookings_total_price_check, но вставка прошла';
+        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23503: bookings_tariff_price_fk, но вставка прошла';
     EXCEPTION WHEN OTHERS THEN
-        IF SQLSTATE <> '23514' THEN
+        IF SQLSTATE <> '23503' THEN
             RAISE;
         END IF;
-        GET STACKED DIAGNOSTICS actual_constraint = CONSTRAINT_NAME, actual_column = COLUMN_NAME;
-        IF actual_constraint IS DISTINCT FROM 'bookings_total_price_check' THEN
-            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось bookings_total_price_check, получено %', actual_constraint;
+        GET STACKED DIAGNOSTICS actual_constraint = CONSTRAINT_NAME;
+        IF actual_constraint IS DISTINCT FROM 'bookings_tariff_price_fk' THEN
+            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось bookings_tariff_price_fk, получено %', actual_constraint;
         END IF;
     END;
 
@@ -408,14 +422,14 @@ BEGIN
     -- Негативный тест: уход без зарегистрированного прихода.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_attendance_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             TIMESTAMPTZ '2035-05-01 11:00+03'
         );
@@ -434,14 +448,14 @@ BEGIN
     -- Негативный тест: период пересекается с исходной записью.
     -- Ожидается ошибка SQLSTATE 23P01, ограничение bookings_no_overlap.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 10:00+03' + INTERVAL '30 minutes',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -456,29 +470,19 @@ BEGIN
         END IF;
     END;
 
-    -- 3.16. bookings_total_price_check: NaN
-    -- Негативный тест: NaN.
-    -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_total_price_check.
+    -- 3.16. bookings_tariff_price_fk: запрет удаления используемой цены
+    -- Негативный тест: удаление записи истории цены, на которую ссылается бронирование.
+    -- Ожидается ошибка SQLSTATE 23503, ограничение bookings_tariff_price_fk.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
-        VALUES (
-            (SELECT user_id FROM users WHERE login = '__test_user_base'),
-            (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
-            TIMESTAMPTZ '2035-05-01 11:00+03',
-            TIMESTAMPTZ '2035-05-01 12:00+03',
-            'pending_payment',
-            'NaN'::NUMERIC,
-            NULL,
-            NULL
-        );
-        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23514: bookings_total_price_check, но вставка прошла';
+        DELETE FROM tariff_prices WHERE tariff_price_id = test_tariff_price_id;
+        RAISE EXCEPTION 'Ожидалась ошибка SQLSTATE 23503: bookings_tariff_price_fk, но удаление прошло';
     EXCEPTION WHEN OTHERS THEN
-        IF SQLSTATE <> '23514' THEN
+        IF SQLSTATE <> '23503' THEN
             RAISE;
         END IF;
-        GET STACKED DIAGNOSTICS actual_constraint = CONSTRAINT_NAME, actual_column = COLUMN_NAME;
-        IF actual_constraint IS DISTINCT FROM 'bookings_total_price_check' THEN
-            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось bookings_total_price_check, получено %', actual_constraint;
+        GET STACKED DIAGNOSTICS actual_constraint = CONSTRAINT_NAME;
+        IF actual_constraint IS DISTINCT FROM 'bookings_tariff_price_fk' THEN
+            RAISE EXCEPTION 'Неверный источник ошибки: ожидалось bookings_tariff_price_fk, получено %', actual_constraint;
         END IF;
     END;
 
@@ -486,14 +490,14 @@ BEGIN
     -- Негативный тест: бесконечное окончание.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_period_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             'infinity'::TIMESTAMPTZ,
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -512,14 +516,14 @@ BEGIN
     -- Негативный тест: бесконечное начало.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_period_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             '-infinity'::TIMESTAMPTZ,
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -538,14 +542,14 @@ BEGIN
     -- Негативный тест: уход раньше прихода.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_attendance_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             TIMESTAMPTZ '2035-05-01 12:00+03',
             TIMESTAMPTZ '2035-05-01 11:00+03'
         );
@@ -564,14 +568,14 @@ BEGIN
     -- Негативный тест: бесконечный приход.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_attendance_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             'infinity'::TIMESTAMPTZ,
             NULL
         );
@@ -590,14 +594,14 @@ BEGIN
     -- Негативный тест: бесконечный уход.
     -- Ожидается ошибка SQLSTATE 23514, ограничение bookings_attendance_check.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 11:00+03',
             TIMESTAMPTZ '2035-05-01 12:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             TIMESTAMPTZ '2035-05-01 11:00+03',
             'infinity'::TIMESTAMPTZ
         );
@@ -616,14 +620,14 @@ BEGIN
     -- Негативный тест: отменённая бронь может пересекаться.
     -- Ожидается ошибка SQLSTATE 23P01, ограничение bookings_no_overlap.
     BEGIN
-        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, total_price, arrived_at, departed_at)
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, status, tariff_price_id, arrived_at, departed_at)
         VALUES (
             (SELECT user_id FROM users WHERE login = '__test_user_base'),
             (SELECT place_id FROM coworking_places WHERE name = '__test_place_base'),
             TIMESTAMPTZ '2035-05-01 10:00+03',
             TIMESTAMPTZ '2035-05-01 11:00+03',
             'pending_payment',
-            100.00,
+            test_tariff_price_id,
             NULL,
             NULL
         );
@@ -638,7 +642,34 @@ BEGIN
         END IF;
     END;
 
-    RAISE NOTICE 'bookings: пройдено 23 проверок (1 позитивная и 22 негативных).';
+    -- 3.23. Позитивный тест: новая цена не меняет ссылку и ставку старой брони.
+    UPDATE tariff_prices
+    SET valid_to = TIMESTAMPTZ '2035-05-01 10:30+03'
+    WHERE tariff_price_id = test_tariff_price_id;
+
+    INSERT INTO tariff_prices (tariff_plan_id, price, price_unit, valid_from, assigned_by)
+    VALUES (
+        (SELECT tariff_plan_id FROM tariff_plans WHERE name = '__test_tariff_base'),
+        200.00,
+        'hour',
+        TIMESTAMPTZ '2035-05-01 10:30+03',
+        (SELECT user_id FROM users WHERE login = '__test_user_base')
+    );
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM bookings b
+        JOIN tariff_prices p ON p.tariff_price_id = b.tariff_price_id
+        WHERE b.place_id = (SELECT place_id FROM coworking_places WHERE name = '__test_place_base')
+          AND b.starts_at = TIMESTAMPTZ '2035-05-01 10:00+03'
+          AND b.tariff_price_id = test_tariff_price_id
+          AND p.price = 100.00
+          AND p.price_unit = 'hour'
+    ) THEN
+        RAISE EXCEPTION 'Бронирование должно сохранять ссылку на исходную цену после создания новой цены';
+    END IF;
+
+    RAISE NOTICE 'bookings: пройдено 24 проверки (2 позитивные и 22 негативные).';
 END;
 $tests$;
 
