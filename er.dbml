@@ -27,10 +27,6 @@ Table user_roles [note: 'Роли пользователей. Многознач
   assigned_by bigint [not null, note: 'ID пользователя, присвоившего роль']
   valid_from timestamptz [not null, note: 'Дата начала действия роли']
   valid_to timestamptz [not null, default: 'infinity', note: 'Дата окончания действия роли; infinity — без ограничения срока']
-
-  indexes {
-    (role_id, user_id) [unique, name: 'user_roles_role_user_key']
-  }
 }
 
 Table tariff_plans [note: 'Тарифные планы'] {
@@ -48,10 +44,6 @@ Table tariff_prices [note: 'История изменения цен тариф�
   valid_to timestamptz [not null, default: 'infinity']
   assigned_by bigint [not null, note: 'ID пользователя, внесшего цену']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-
-  indexes {
-    (tariff_plan_id, valid_from) [unique]
-  }
 }
 
 Table coworking_sections [note: 'Секции коворкинга'] {
@@ -65,10 +57,6 @@ Table coworking_places [note: 'Места коворкинга'] {
   section_id bigint [not null]
   status text [not null, note: 'Доступно, закрыто на обслуживание']
   characteristics jsonb [null, note: 'Характеристики, включая доступное оборудование. Например: {"equipment": ["monitor", "docking_station"]}']
-
-  indexes {
-    (name, section_id) [unique, name: 'coworking_places_name_section_key']
-  }
 }
 
 Table bookings [note: 'Бронирования.'] {
@@ -91,10 +79,6 @@ Table place_tariff_assignments [note: 'Назначения тарифов ме�
   ends_at timestamptz [not null, note: 'Дата окончания действия тарифного плана на секции', default: 'infinity']
   assigned_by bigint [not null, note: 'ID пользователя, назначившего тариф']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-
-  indexes {
-    (place_id, starts_at) [unique]
-  }
 }
 
 Table section_tariff_assignments [note: 'Назначения тарифов секциям.'] {
@@ -105,10 +89,6 @@ Table section_tariff_assignments [note: 'Назначения тарифов с�
   ends_at timestamptz [not null, note: 'Дата окончания действия тарифного плана на секции', default: 'infinity']
   assigned_by bigint [not null, note: 'ID пользователя, назначившего тариф']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-
-  indexes {
-    (section_id, starts_at) [unique]
-  }
 }
 
 Table payments [note: 'Платежи.'] {
