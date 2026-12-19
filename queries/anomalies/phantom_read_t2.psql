@@ -1,0 +1,12 @@
+\ir session.psql
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL :isolation;
+SHOW transaction_isolation;
+
+-- Создание новой попытки оплаты существующего бронирования.
+INSERT INTO payments (booking_id, amount, status)
+VALUES (:booking_id, 25.00, 'pending')
+RETURNING payment_id, amount, status;
+
+COMMIT;

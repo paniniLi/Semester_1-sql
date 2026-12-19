@@ -1,0 +1,28 @@
+\ir session.psql
+
+-- Отчёт за предыдущий календарный месяц на 1 июня 2035 года.
+\set report_from '2035-05-01 00:00+03'
+\set report_to '2035-06-01 00:00+03'
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL :isolation;
+SHOW transaction_isolation;
+
+-- Первый этап отчёта: число начислений по всем бронированиям.
+SELECT count(*) AS payment_count
+FROM payments p
+JOIN bookings b ON b.booking_id = p.booking_id
+WHERE b.starts_at >= :'report_from'::timestamptz
+  AND b.starts_at < :'report_to'::timestamptz;
+
+\prompt 'Нажмите Enter для продолжения транзакции: ' proceed
+
+-- Второй этап отчёта: детализация начислений.
+SELECT p.payment_id, p.booking_id, p.amount, p.status
+FROM payments p
+JOIN bookings b ON b.booking_id = p.booking_id
+WHERE b.starts_at >= :'report_from'::timestamptz
+  AND b.starts_at < :'report_to'::timestamptz
+ORDER BY p.payment_id;
+
+COMMIT;

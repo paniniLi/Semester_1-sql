@@ -1,0 +1,36 @@
+\ir session.psql
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL :isolation;
+SHOW transaction_isolation;
+
+-- Получение характеристик места в коворкинге
+SELECT place_id, characteristics,
+       jsonb_set(characteristics, '{equipment}',
+                 (characteristics->'equipment') || '["printer"]'::jsonb) AS updated_characteristics
+FROM coworking_places
+WHERE place_id = :place_id
+\gset
+\echo Исходное значение: :characteristics
+\echo Подготовленное значение T2: :updated_characteristics
+
+\prompt 'Нажмите Enter для продолжения транзакции: ' proceed
+
+\set ON_ERROR_STOP off
+UPDATE coworking_places
+SET characteristics = :'updated_characteristics'::jsonb
+WHERE place_id = :place_id
+RETURNING characteristics;
+
+\if :ERROR
+    \echo SQLSTATE: :SQLSTATE
+    ROLLBACK;
+\else
+    COMMIT;
+\endif
+\set ON_ERROR_STOP on
+
+-- Обновление характеристик места в коворкинге (добавление принтера)
+SELECT place_id, characteristics
+FROM coworking_places
+WHERE place_id = :place_id;

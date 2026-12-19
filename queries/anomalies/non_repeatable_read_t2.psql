@@ -1,0 +1,13 @@
+\ir session.psql
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL :isolation;
+SHOW transaction_isolation;
+
+-- Успешное завершение существующего платежа
+UPDATE payments
+SET status = 'succeeded', paid_at = CURRENT_TIMESTAMP
+WHERE booking_id = :booking_id AND amount = 50.00 AND status = 'pending'
+RETURNING payment_id, amount, status;
+
+COMMIT;

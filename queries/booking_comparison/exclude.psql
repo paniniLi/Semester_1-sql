@@ -1,0 +1,38 @@
+\ir fixture.psql
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+
+SELECT status = 'available' AS place_available
+FROM coworking_places
+WHERE place_id = :place_id
+\gset
+
+\if :place_available
+    -- PostgreSQL проверяет пересечения при INSERT.
+    \set ON_ERROR_STOP off
+    INSERT INTO bookings (user_id, place_id, starts_at, ends_at, tariff_price_id)
+    VALUES (:user_id, :place_id, :'starts_at'::timestamptz, :'ends_at'::timestamptz, :tariff_price_id)
+    RETURNING booking_id, status;
+
+    \if :ERROR
+        \set failure_state :SQLSTATE
+        ROLLBACK;
+        \set ON_ERROR_STOP on
+
+        -- psql имитирует обработку SQLSTATE клиентским приложением.
+        SELECT :'failure_state' = '23P01' AS overlap_error \gset
+        \if :overlap_error
+            \echo Отказ: интервал уже занят. SQLSTATE: :failure_state
+        \else
+            \echo Неожиданная ошибка. SQLSTATE: :failure_state
+        \endif
+    \else
+        \set ON_ERROR_STOP on
+        \prompt 'Бронирование создано. Нажмите Enter для COMMIT. ' proceed
+        COMMIT;
+    \endif
+\else
+    \echo Отказ: место недоступно.
+    ROLLBACK;
+\endif

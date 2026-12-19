@@ -1,0 +1,14 @@
+\set ON_ERROR_STOP on
+
+SELECT count(*) AS created_bookings
+FROM bookings;
+
+-- При корректном подходе результат всегда равен 0.
+SELECT count(*) AS overlapping_pairs
+FROM bookings a
+JOIN bookings b ON a.place_id = b.place_id
+               AND a.booking_id < b.booking_id
+               AND tstzrange(a.starts_at, a.ends_at, '[)') &&
+                   tstzrange(b.starts_at, b.ends_at, '[)')
+WHERE a.status IN ('confirmed', 'pending_payment')
+  AND b.status IN ('confirmed', 'pending_payment');

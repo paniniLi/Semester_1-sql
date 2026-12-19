@@ -1,0 +1,39 @@
+\ir fixture.psql
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+
+-- Блокируем существующую запись места, даже когда бронирований ещё нет.
+SELECT status = 'available' AS place_available
+FROM coworking_places
+WHERE place_id = :place_id
+FOR UPDATE
+\gset
+
+\if :place_available
+    -- Отдельный запрос после получения блокировки видит свежие изменения.
+    SELECT NOT EXISTS (
+        SELECT 1
+        FROM bookings
+        WHERE place_id = :place_id
+          AND status IN ('confirmed', 'pending_payment')
+          AND tstzrange(starts_at, ends_at, '[)') &&
+              tstzrange(:'starts_at'::timestamptz, :'ends_at'::timestamptz, '[)')
+    ) AS interval_available
+    \gset
+
+    \if :interval_available
+        INSERT INTO bookings (user_id, place_id, starts_at, ends_at, tariff_price_id)
+        VALUES (:user_id, :place_id, :'starts_at'::timestamptz, :'ends_at'::timestamptz, :tariff_price_id)
+        RETURNING booking_id, status;
+
+        \prompt 'Бронирование создано. Нажмите Enter для COMMIT. ' proceed
+        COMMIT;
+    \else
+        \echo Отказ: интервал уже занят.
+        ROLLBACK;
+    \endif
+\else
+    \echo Отказ: место недоступно.
+    ROLLBACK;
+\endif

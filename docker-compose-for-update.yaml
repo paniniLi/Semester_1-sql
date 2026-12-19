@@ -1,0 +1,31 @@
+name: coworking-for-update
+services:
+  db:
+    image: postgres:16
+    container_name: course_db_for_update
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-coworking}
+    ports:
+      - "${FOR_UPDATE_POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - for_update_pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
+      - ./queries/booking_comparison/for_update_schema.sql:/docker-entrypoint-initdb.d/20_for_update.sql:ro
+      - ./queries/booking_comparison/setup.psql:/docker-entrypoint-initdb.d/30_setup.sql:ro
+      - ./queries/booking_comparison:/comparison:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  adminer:
+    image: adminer:latest
+    ports:
+      - "${FOR_UPDATE_ADMINER_PORT:-8082}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  for_update_pgdata:

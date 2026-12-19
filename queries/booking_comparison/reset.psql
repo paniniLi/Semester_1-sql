@@ -1,0 +1,8 @@
+\set ON_ERROR_STOP on
+
+BEGIN;
+DELETE FROM bookings
+WHERE user_id = (SELECT user_id FROM users WHERE login = '__booking_compare_client');
+COMMIT;
+
+VACUUM (ANALYZE) bookings;

@@ -1,0 +1,39 @@
+-- Создание тестовых записей в существующих таблицах.
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+INSERT INTO users (login, full_name, email)
+VALUES ('__anomaly_demo_client', 'Тестовый клиент', 'demo@example.org')
+RETURNING user_id \gset
+
+INSERT INTO coworking_sections (name)
+VALUES ('__anomaly_demo_section')
+RETURNING section_id \gset
+
+INSERT INTO coworking_places (name, section_id, characteristics)
+VALUES ('__anomaly_demo_place', :section_id, '{"equipment": []}')
+RETURNING place_id \gset
+
+INSERT INTO tariff_plans (name)
+VALUES ('__anomaly_demo_tariff')
+RETURNING tariff_plan_id \gset
+
+INSERT INTO tariff_prices (tariff_plan_id, price, price_unit, valid_from, assigned_by)
+VALUES (:tariff_plan_id, 150.00, 'hour', '2035-05-01 00:00+03', :user_id)
+RETURNING tariff_price_id \gset
+
+INSERT INTO bookings (user_id, place_id, starts_at, ends_at, tariff_price_id)
+VALUES (:user_id, :place_id, '2035-05-01 10:00+03', '2035-05-01 11:00+03', :tariff_price_id)
+RETURNING booking_id \gset
+
+INSERT INTO payments (booking_id, amount, status, paid_at)
+VALUES
+    (:booking_id, 100.00, 'succeeded', CURRENT_TIMESTAMP),
+    (:booking_id, 50.00, 'pending', NULL);
+
+-- Второе бронирование для демонстрации deadlock.
+INSERT INTO bookings (user_id, place_id, starts_at, ends_at, tariff_price_id)
+VALUES (:user_id, :place_id, '2035-05-01 11:00+03', '2035-05-01 12:00+03', :tariff_price_id);
+
+COMMIT;

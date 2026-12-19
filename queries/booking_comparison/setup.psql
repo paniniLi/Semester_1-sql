@@ -1,0 +1,29 @@
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+INSERT INTO users (login, full_name, email)
+VALUES ('__booking_compare_client', 'Тестовый клиент', 'compare@example.org')
+RETURNING user_id \gset
+
+INSERT INTO coworking_sections (name)
+VALUES ('__booking_compare_section')
+RETURNING section_id \gset
+
+INSERT INTO coworking_places (name, section_id)
+SELECT 'place_' || n, :section_id
+FROM generate_series(1, 32) AS gs(n)
+ORDER BY n;
+
+INSERT INTO tariff_plans (name)
+VALUES ('__booking_compare_tariff')
+RETURNING tariff_plan_id \gset
+
+INSERT INTO tariff_prices (tariff_plan_id, price, price_unit, valid_from, assigned_by)
+VALUES (:tariff_plan_id, 150.00, 'hour', '2035-01-01 00:00+03', :user_id)
+RETURNING tariff_price_id \gset
+
+INSERT INTO section_tariff_assignments (tariff_plan_id, section_id, starts_at, assigned_by)
+VALUES (:tariff_plan_id, :section_id, '2035-01-01 00:00+03', :user_id);
+
+COMMIT;

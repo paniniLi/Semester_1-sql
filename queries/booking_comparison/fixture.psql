@@ -1,0 +1,27 @@
+\set ON_ERROR_STOP on
+\set ECHO queries
+\pset pager off
+
+\if :{?place_name}
+\else
+    \set place_name 'place_1'
+\endif
+\if :{?starts_at}
+\else
+    \set starts_at '2035-05-01 10:00+03'
+\endif
+\if :{?ends_at}
+\else
+    \set ends_at '2035-05-01 11:00+03'
+\endif
+
+SELECT u.user_id, cp.place_id, tp.tariff_price_id
+FROM users u
+JOIN tariff_prices tp ON tp.assigned_by = u.user_id
+JOIN tariff_plans t ON t.tariff_plan_id = tp.tariff_plan_id
+JOIN coworking_sections cs ON cs.name = '__booking_compare_section'
+JOIN coworking_places cp ON cp.section_id = cs.section_id
+WHERE u.login = '__booking_compare_client'
+  AND t.name = '__booking_compare_tariff'
+  AND cp.name = :'place_name'
+\gset

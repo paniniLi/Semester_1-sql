@@ -1,0 +1,33 @@
+\ir session.psql
+
+-- Второе тестовое бронирование.
+SELECT other.booking_id AS second_booking_id
+FROM bookings b
+JOIN bookings other ON other.user_id = b.user_id
+                   AND other.place_id = b.place_id
+WHERE b.booking_id = :booking_id
+  AND other.starts_at = TIMESTAMPTZ '2035-05-01 11:00+03'
+  AND other.ends_at = TIMESTAMPTZ '2035-05-01 12:00+03'
+\gset
+
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL :isolation;
+SHOW transaction_isolation;
+SELECT pg_backend_pid() AS session_pid;
+
+-- Обе транзакции захватывают блокировки в порядке возрастания booking_id.
+SELECT booking_id, status
+FROM bookings
+WHERE booking_id IN (:booking_id, :second_booking_id)
+ORDER BY booking_id
+FOR UPDATE;
+
+\prompt 'Оба бронирования заблокированы. Нажмите Enter для обновления. ' proceed
+
+UPDATE bookings
+SET status = 'cancelled'
+WHERE booking_id IN (:booking_id, :second_booking_id)
+RETURNING booking_id, status;
+
+\echo SQLSTATE: :SQLSTATE
+ROLLBACK;

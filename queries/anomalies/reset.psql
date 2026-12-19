@@ -1,0 +1,19 @@
+-- Удаление записей после демонстрации
+\set ON_ERROR_STOP on
+
+\ir fixture.psql
+
+BEGIN;
+
+DELETE FROM payments
+WHERE booking_id = :booking_id AND amount = 25.00;
+
+UPDATE payments
+SET status = 'pending', paid_at = NULL
+WHERE booking_id = :booking_id AND amount = 50.00;
+
+UPDATE coworking_places
+SET characteristics = '{"equipment": []}'::jsonb
+WHERE place_id = :place_id;
+
+COMMIT;

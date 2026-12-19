@@ -1,0 +1,13 @@
+-- Идентификаторы только демонстрационных записей.
+-- gset с ON_ERROR_STOP завершит скрипт, если запись не найдена или неоднозначна.
+SELECT b.booking_id, p.place_id
+FROM bookings b
+JOIN users u ON u.user_id = b.user_id
+JOIN coworking_places p ON p.place_id = b.place_id
+JOIN coworking_sections s ON s.section_id = p.section_id
+WHERE u.login = '__anomaly_demo_client'
+  AND p.name = '__anomaly_demo_place'
+  AND s.name = '__anomaly_demo_section'
+  AND b.starts_at = TIMESTAMPTZ '2035-05-01 10:00+03'
+  AND b.ends_at = TIMESTAMPTZ '2035-05-01 11:00+03'
+\gset
