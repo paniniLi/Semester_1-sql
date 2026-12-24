@@ -77,7 +77,7 @@ pona@pona-RedmiBook-14:~/Documents/Semester_1-sql$ docker compose -f docker-comp
 В обоих случаях между отменой бронирований потребуется дождаться команды пользователя для продолжения запроса.
 
 В таком случае возникнет deadlock: после обновления строки с booking_id = 1 она блокируется до окончания транзакции, аналогично со вторым бронированием во втором скрипте, затем первый скрипт пытается обновить бронирование с booking_id = 2, но данная строка заблокирована вторым скриптом, со вторым скриптом аналогично - пользователь ждет снятия блокировки с booking_id = 1 и образуется deadlock.
-![img.png](img.png)
+![img.png](../images/concurrency_booking_1.png)
 
 Посмотрим логи:
 <details>
@@ -169,7 +169,7 @@ course_db_anomaly  | 	RETURNING booking_id, status;
 </details>
 
 Для того, чтобы избежать deadlock необходимо в одном запросе сразу блокировать обе строчки, как релизовано в [deadlock_fix.psql](../queries/anomalies/deadlock_fix.psql):
-![img_1.png](img_1.png)
+![img_1.png](../images/concurrency_booking_2.png)
 
 ## Защита от двойной брони
 Защиту от создания двойной или пересекающейся брони на одно и то же место в `bookings` можно создать двумя способами: блокировкой места `coworking_places` с помощью `SELECT ... FOR UPDATE` и с помощью ограничения `EXCLUDE` в самой таблице `bookings`:
@@ -183,13 +183,13 @@ CONSTRAINT bookings_no_overlap EXCLUDE USING gist (
 <details>
 <summary>Результат FOR_UPDATE</summary>
 
-![img_2.png](img_2.png)
+![img_2.png](../images/concurrency_booking_3.png)
 </details>
 
 <details>
 <summary>Результат EXCLUDE</summary>
 
-![img_3.png](img_3.png)
+![img_3.png](../images/concurrency_booking_4.png)
 </details>
 Видим что в обоих случаях повторная бронь не создается, что удовлетворяет требованиям системы.
 
